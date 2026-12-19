@@ -103,7 +103,7 @@ export function SpeakControl({ message }: { message: StoredMessage }) {
 
 const NEXT: Record<SpeakMode, SpeakMode> = { auto: "on", on: "off", off: "auto" };
 const MODE_LABEL: Record<SpeakMode, string> = {
-  auto: "Voice replies: when I speak",
+  auto: "Voice replies: on (default)",
   on: "Voice replies: always",
   off: "Voice replies: off",
 };

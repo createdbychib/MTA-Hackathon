@@ -109,7 +109,7 @@ export const STRINGS = {
   "settings.speechRecognition": { en: "Speech recognition", pcm: "Voice recognition", yo: "Ìdámọ̀ ohùn" },
   "settings.speechRecognitionValue": { en: "Automatic, multilingual: {name} identifies the language and may re-check Nigerian speech with a specialist model.", pcm: "Automatic: {name} go know the language, e fit use Naija speech model check am again.", yo: "Láìfọwọ́yí: {name} máa mọ èdè náà, ó sì lè lo ẹ̀rọ ohùn Nàìjíríà láti tún un ṣàyẹ̀wò." },
   "settings.voiceOutput": { en: "Spoken replies", pcm: "Voice reply", yo: "Ìdáhùn ohùn" },
-  "settings.voiceAuto": { en: "After voice requests", pcm: "After voice request", yo: "Lẹ́yìn ìbéèrè ohùn" },
+  "settings.voiceAuto": { en: "Speak back (default)", pcm: "Talk back (default)", yo: "Dáhùn pẹ̀lú ohùn" },
   "settings.voiceOn": { en: "Always", pcm: "Every time", yo: "Nígbà gbogbo" },
   "settings.voiceOff": { en: "Off", pcm: "Off", yo: "Pa á" },
   "settings.assistant": { en: "Assistant", pcm: "Assistant", yo: "Olùrànlọ́wọ́" },

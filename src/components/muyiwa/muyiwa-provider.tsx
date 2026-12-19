@@ -95,9 +95,34 @@ const fetchSpeech: FetchSpeech = async (messageId, pace) => {
   return { ok: false, code, message };
 };
 
+/** Set by the provider: the words of a stored reply, for the device-voice fallback. */
+let replyText: (id: string) => { text: string; lang: string | null } | null = () => null;
+
+/** Speak with the browser's built-in voice (used only when Muyiwa's server voice is unavailable). */
+function speakDevice(messageId: string, pace: "normal" | "slow", onEnd: () => void): boolean {
+  const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
+  const r = replyText(messageId);
+  if (!synth || !r || !r.text.trim()) return false;
+  try {
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(r.text.replace(/₦/g, "naira ").slice(0, 600));
+    const voices = synth.getVoices();
+    const want = r.lang === "yo" ? ["yo", "en-NG"] : ["en-NG", "en-GB", "en-US", "en"];
+    u.voice = want.map((l) => voices.find((v) => v.lang.toLowerCase().startsWith(l.toLowerCase()))).find(Boolean) ?? null;
+    u.rate = pace === "slow" ? 0.85 : 1.02;
+    u.onend = onEnd;
+    u.onerror = onEnd;
+    synth.speak(u);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function browserSpeakerDeps() {
   return {
     fetchSpeech,
+    speakDevice,
     createAudio: () => new Audio() as unknown as AudioLike,
     createUrl: (b: Blob) => URL.createObjectURL(b),
     // Decode once for the waveform (playback itself stays on the <audio> element).
@@ -223,6 +248,16 @@ export function MuyiwaProvider({ configured, children }: { configured: boolean; 
   const router = useRouter();
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<StoredMessage[]>([]);
+  const messagesForVoice = useRef<StoredMessage[]>([]);
+  messagesForVoice.current = messages;
+  useEffect(() => {
+    replyText = (id) => {
+      const m = messagesForVoice.current.find((x) => x.id === id);
+      if (!m) return null;
+      const sd = m.structured_data as { speech?: string | null; language?: string } | null | undefined;
+      return { text: (sd?.speech || m.content || "").toString(), lang: sd?.language ?? null };
+    };
+  }, []);
   const [statuses, setStatuses] = useState<Record<string, PendingStatus>>({});
   const [sending, setSending] = useState(false);
   const [busyOp, setBusyOp] = useState<string | null>(null);

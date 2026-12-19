@@ -56,14 +56,11 @@ const reply = (id: string, type = "answer", extra: Partial<NonNullable<Speakable
 });
 
 describe("voice output controller", () => {
-  test("auto mode: speaks after a spoken turn, not after a typed one", async () => {
+  test("auto mode (default): speaks back after typed and spoken turns", async () => {
     const { s, fetched } = rig();
     s.offer([reply("m1")], "c1", false);
     await tick();
-    assert.deepEqual(fetched, []);
-    s.offer([reply("m2")], "c1", true);
-    await tick();
-    assert.deepEqual(fetched, ["m2:normal"]);
+    assert.deepEqual(fetched, ["m1:normal"]);
   });
 
   test("once a conversation used voice, later replies there (e.g. after Confirm taps) are spoken", async () => {

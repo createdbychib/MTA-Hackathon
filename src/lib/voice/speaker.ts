@@ -60,6 +60,11 @@ export type SpeakerDeps = {
    * Playback never goes through Web Audio (unreliable on iOS); this only feeds the waveform.
    */
   analyse?(blob: Blob): Promise<Float32Array | null>;
+  /**
+   * Optional fallback: speak the reply with the device's own voice when the server voice is unavailable.
+   * Returns false when it cannot (no device voice, or no text); calls onEnd when finished.
+   */
+  speakDevice?(messageId: string, pace: SpeakPace, onEnd: () => void): boolean;
 };
 
 const MODE_KEY = "mta.muyiwa.voiceReplies";
@@ -196,7 +201,8 @@ export class VoiceOutput {
   /** Whether replies in this conversation should be spoken automatically. */
   shouldSpeak(conversationId: string | null, viaVoice: boolean): boolean {
     if (this.snap.mode === "off") return false;
-    if (this.snap.mode === "on") return true;
+    // Muyiwa speaks back by default ("auto" and "on"); only "off" keeps him quiet.
+    if (this.snap.mode === "on" || this.snap.mode === "auto") return true;
     return viaVoice || (conversationId !== null && this.voiceConversations.has(conversationId));
   }
 
@@ -265,6 +271,19 @@ export class VoiceOutput {
         res = { ok: false, code: "network", message: "Muyiwa's voice couldn't load. The reply is on screen." };
       }
       if (item.gen !== this.gen) return; // stopped / superseded while loading
+      if (!res.ok && res.code !== "nothing_to_say" && this.deps.speakDevice) {
+        const gen = item.gen;
+        const started = this.deps.speakDevice(item.messageId, item.pace, () => {
+          if (gen !== this.gen) return;
+          this.current = null;
+          this.set({ status: "idle", messageId: null });
+          this.next();
+        });
+        if (started) {
+          this.set({ status: "playing", messageId: item.messageId, notice: null });
+          return;
+        }
+      }
       if (!res.ok) {
         this.current = null;
         const quiet = res.code === "nothing_to_say";
