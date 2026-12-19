@@ -234,6 +234,7 @@ export function MuyiwaOrb() {
 
   // ── Panel ───────────────────────────────────────────────────────────────
   const [open, setOpen] = useState(false);
+  const panelRef = useRef<HTMLElement | null>(null);
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const touched = useRef(Date.now());
@@ -264,6 +265,18 @@ export function MuyiwaOrb() {
       poke();
     }
   }, [m.voice.state, m.activeTask]);
+  // Tap or touch anywhere outside the panel and the bubble → the panel retracts (unless recording or a card waits on you).
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node | null;
+      if (!t || wrapRef.current?.contains(t) || panelRef.current?.contains(t)) return;
+      if (m.voice.state === "recording" || waitingOnYou) return;
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [open, m.voice.state, waitingOnYou]);
   useEffect(() => {
     if (!open) return;
     const h = setInterval(() => {
@@ -463,6 +476,7 @@ export function MuyiwaOrb() {
     <>
       {open && panelStyle && !dragging && (
         <section
+          ref={panelRef}
           role="dialog"
           aria-label={`${m.assistantName}`}
           style={panelStyle}

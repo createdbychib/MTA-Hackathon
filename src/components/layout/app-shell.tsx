@@ -222,7 +222,7 @@ function MobileNav({ navLabel }: { navLabel: (href: string, fallback: string) =>
         </div>
       )}
       <nav aria-label="Primary" className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex items-center gap-2.5 px-3 pb-[calc(0.6rem+env(safe-area-inset-bottom))] md:hidden">
-        <ul className="pointer-events-auto grid flex-1 grid-cols-5 rounded-full border border-white/50 bg-surface/85 p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.16)] backdrop-blur-xl">
+        <ul className="pointer-events-auto grid flex-1 grid-cols-4 rounded-full border border-white/50 bg-surface/85 p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.16)] backdrop-blur-xl">
           {MOBILE_ITEMS.map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);
             return (

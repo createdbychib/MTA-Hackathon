@@ -50,7 +50,11 @@ export function restingPlace(pos: Vec, vel: Vec, b: Bounds): { target: Vec; side
   const landing = { x: pos.x + project(vel.x), y: pos.y + project(vel.y) };
   const mid = (b.minX + b.maxX) / 2;
   const side: Side = landing.x < mid ? "l" : "r";
-  return { target: { x: side === "l" ? b.minX : b.maxX, y: clamp(landing.y, b.minY, b.maxY) }, side };
+  // Rests where the throw lands (anywhere on screen); only a release close to an edge docks to it.
+  let x = clamp(landing.x, b.minX, b.maxX);
+  if (x - b.minX < 28) x = b.minX;
+  else if (b.maxX - x < 28) x = b.maxX;
+  return { target: { x, y: clamp(landing.y, b.minY, b.maxY) }, side };
 }
 
 export type Spring = { x: number; v: number };
@@ -76,17 +80,20 @@ export function stepSpring(s: Spring, target: number, dt: number, response = 0.3
 export const isSettled = (s: Spring, target: number, eps = 0.4) => Math.abs(s.x - target) < eps && Math.abs(s.v) < 8;
 
 /** Keeps a saved position valid when the window size or orientation changes: the side and the relative height are stored, not pixels. */
-export type SavedPlace = { side: Side; y: number };
+export type SavedPlace = { side: Side; y: number; x?: number };
 export function placeToPosition(p: SavedPlace, b: Bounds): Vec {
-  return { x: p.side === "l" ? b.minX : b.maxX, y: b.minY + clamp(p.y, 0, 1) * (b.maxY - b.minY) };
+  const x = typeof p.x === "number" ? b.minX + clamp(p.x, 0, 1) * (b.maxX - b.minX) : p.side === "l" ? b.minX : b.maxX;
+  return { x, y: b.minY + clamp(p.y, 0, 1) * (b.maxY - b.minY) };
 }
 export function positionToPlace(pos: Vec, side: Side, b: Bounds): SavedPlace {
   const span = b.maxY - b.minY;
-  return { side, y: span > 0 ? clamp((pos.y - b.minY) / span, 0, 1) : 1 };
+  const spanX = b.maxX - b.minX;
+  return { side, x: spanX > 0 ? clamp((pos.x - b.minX) / spanX, 0, 1) : 1, y: span > 0 ? clamp((pos.y - b.minY) / span, 0, 1) : 1 };
 }
 export function parsePlace(raw: unknown): SavedPlace | null {
   if (typeof raw !== "object" || raw === null) return null;
   const o = raw as Record<string, unknown>;
   if ((o.side !== "l" && o.side !== "r") || typeof o.y !== "number" || !Number.isFinite(o.y)) return null;
-  return { side: o.side, y: clamp(o.y, 0, 1) };
+  const x = typeof o.x === "number" && Number.isFinite(o.x) ? clamp(o.x, 0, 1) : undefined;
+  return { side: o.side, y: clamp(o.y, 0, 1), ...(x === undefined ? {} : { x }) };
 }

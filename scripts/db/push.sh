@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Safely apply supabase/migrations to the linked Supabase project.
 # Refuses to run unless the linked project is named exactly "MTA-Hackathon"
-# (protects other projects such as CloudChatApp). Shows a dry run first.
+# (protects any other Supabase project on your account). Shows a dry run first.
 set -euo pipefail
 EXPECTED_NAME="${MTA_SUPABASE_PROJECT_NAME:-MTA-Hackathon}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

@@ -714,6 +714,12 @@ export function MuyiwaProvider({ configured, children }: { configured: boolean; 
   }, [prefs.vadProfile, liveMode]);
   // Sound cues (soft, optional): configured from this device's preferences, never over Muyiwa's voice.
   const speakerStatusRef = useRef(speaker.status);
+  // Chime once when Muyiwa finishes speaking a reply (playing → idle), so the trader knows it's their turn.
+  const prevSpeaker = useRef(speaker.status);
+  useEffect(() => {
+    if (prevSpeaker.current === "playing" && speaker.status !== "playing" && speaker.status !== "loading") playCue("done");
+    prevSpeaker.current = speaker.status;
+  }, [speaker.status]);
   speakerStatusRef.current = speaker.status;
   useEffect(() => {
     configureCues({ enabled: prefs.cuesEnabled, volume: prefs.cueVolume, haptics: prefs.haptics, sinkId: prefs.speakerDeviceId });
@@ -898,6 +904,13 @@ export function MuyiwaProvider({ configured, children }: { configured: boolean; 
     () => (active ? { ...active, task: tasks[active.turnId] ?? null } : null),
     [active, tasks],
   );
+  // A soft tick each time Muyiwa starts a new real step (looking up, preparing, saving) — follows the server's events.
+  const lastStage = useRef<string | null>(null);
+  useEffect(() => {
+    const st = activeTask?.task?.stage ?? null;
+    if (st && st !== lastStage.current && /retriev|plan|execut|prepar|sav|work/.test(st)) playCue("action");
+    lastStage.current = st;
+  }, [activeTask?.task?.stage]);
   const taskFor = useCallback((messageId: string) => {
     const id = taskByMessage[messageId];
     return id ? tasks[id] ?? null : null;

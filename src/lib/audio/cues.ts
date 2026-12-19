@@ -8,13 +8,17 @@
 // Cues are muted completely with `enabled=false`, scale with `volume`, never play while Muyiwa is
 // speaking (see `gate`), and can add a short vibration where the device supports it.
 
-export type CueKind = "ready" | "saved" | "problem";
+export type CueKind = "ready" | "saved" | "problem" | "done" | "action";
 export type CueSettings = { enabled: boolean; volume: number; haptics: boolean; sinkId: string | null };
 
 type Note = { f: number; start: number; dur: number; gain: number };
 const SPEC: Record<CueKind, { notes: Note[]; total: number }> = {
   ready: { notes: [{ f: 523.25, start: 0, dur: 0.11, gain: 1 }, { f: 659.25, start: 0.085, dur: 0.14, gain: 0.9 }], total: 0.26 },
   saved: { notes: [{ f: 783.99, start: 0, dur: 0.24, gain: 1 }, { f: 1567.98, start: 0, dur: 0.24, gain: 0.12 }], total: 0.26 },
+  // "done": a bright two-step chime with a soft octave shimmer when Muyiwa finishes speaking (Siri-like, original tones).
+  done: { notes: [{ f: 880, start: 0, dur: 0.16, gain: 0.8 }, { f: 1318.51, start: 0.09, dur: 0.24, gain: 0.85 }, { f: 2637.02, start: 0.09, dur: 0.24, gain: 0.08 }], total: 0.34 },
+  // "action": a tiny soft tick when Muyiwa starts doing something (looking up, preparing, saving).
+  action: { notes: [{ f: 1046.5, start: 0, dur: 0.05, gain: 0.55 }], total: 0.06 },
   problem: { notes: [{ f: 349.23, start: 0, dur: 0.13, gain: 1 }, { f: 261.63, start: 0.11, dur: 0.18, gain: 0.95 }], total: 0.31 },
 };
 /** Peak amplitude at volume 1. Kept well below full scale: a cue is a hint, not an alert. */

@@ -14,9 +14,9 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 const byHref = (h: string) => NAV_ITEMS.find((n) => n.href === h)!;
-/** Mobile floating bar: the five daily destinations. The rest live behind the "⋯" button. */
-export const MOBILE_ITEMS: NavItem[] = ["/home", "/assistant", "/records", "/customers", "/summary"].map(byHref);
-export const MORE_ITEMS: NavItem[] = ["/interpreter", "/history", "/analytics"].map(byHref);
+/** Mobile floating bar: four daily destinations (Muyiwa himself floats as a bubble). The rest live behind the "⋯" button. */
+export const MOBILE_ITEMS: NavItem[] = ["/home", "/records", "/customers", "/summary"].map(byHref);
+export const MORE_ITEMS: NavItem[] = ["/interpreter", "/assistant", "/history", "/analytics"].map(byHref);
 
 export function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);

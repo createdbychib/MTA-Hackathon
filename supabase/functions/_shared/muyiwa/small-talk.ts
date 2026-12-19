@@ -7,7 +7,7 @@ import type { Lang } from "./types.ts";
 export type SmallTalk = "greeting" | "thanks" | "presence" | "capabilities" | "goodbye";
 
 const PATTERNS: [SmallTalk, Lang, RegExp][] = [
-  ["greeting", "en", /^(hi|hello|hey|good (morning|afternoon|evening)|hello muyiwa|hi muyiwa)$/],
+  ["greeting", "en", /^(hi|hello|hey|hey there|hi there|hello there|good (morning|afternoon|evening|day)|how are you|how are you doing|hows it going)$/],
   ["greeting", "pcm", /^(how far|how you dey|wetin dey happen|how body)$/],
   ["greeting", "yo", /^(e kaaro|e kaasan|e kaale|bawo ni|e nle|e pele)$/],
   ["thanks", "en", /^(thanks|thank you|thank you so much|thanks a lot|ok thanks|okay thanks)$/],
@@ -36,7 +36,13 @@ export function normalizeSmallTalk(text: string): string {
 
 /** The kind of small talk and the language it was said in, or null. */
 export function detectSmallTalk(text: string): { kind: SmallTalk; lang: Lang } | null {
-  const t = normalizeSmallTalk(text);
+  // Fillers and the assistant's name around a greeting ("Um, hey Muyiwa, good morning o") answer instantly too.
+  const t = normalizeSmallTalk(text)
+    .replace(/\b(um+|uh+|erm|ehn|ah+|oh+|o|oya|abeg|please|sir|ma)\b/g, " ")
+    .replace(/\b(muyiwa|mta)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^(hey|hi|hello) (?=(good|how|what|are|can|thanks|thank))/, "");
   if (!t || t.split(" ").length > 7) return null;
   for (const [kind, lang, re] of PATTERNS) if (re.test(t)) return { kind, lang };
   return null;

@@ -1,182 +1,160 @@
 # MTA — Multilingual Trader Assistant
 
-MTA is a business platform for informal Nigerian traders. **Muyiwa** is the AI shop manager inside MTA. It understands English, Nigerian Pidgin and Yoruba.
+> **A floating AI agent for Nigerian market traders.** Muyiwa speaks English, Nigerian Pidgin and Yoruba, logs sales, expenses, debts and repayments, pulls up or reverses records, runs multi-step analysis, answers general and live questions, and interprets between English and Yoruba, by voice or text.
 
-> **Status: Phase 4 (Muyiwa).** Traders can talk to Muyiwa in English, Pidgin or Yoruba to record sales, expenses, repayments and customers, ask about balances and get summaries. Muyiwa uses Gemini through a Supabase Edge Function, and every financial write needs a tap on **Confirm**. See **[docs/MUYIWA.md](docs/MUYIWA.md)**.
+Built solo by Chibuike Ubosi ([@createdbychib](https://github.com/createdbychib)) for **Kwara AI Summit 2.0**.
 
-## Stack
+- **Demo:** screen recording (≤ 2 min): `<paste video link here>` — the app is not hosted publicly because it needs a sign-in and a Supabase project.
+- **All data in the demo, the video and this repository is synthetic.** No real trader data and no API keys are in the code.
 
-- Next.js 15.5 (App Router), React 19, TypeScript, Tailwind CSS v4, lucide-react
-- Supabase Auth and PostgreSQL, using `@supabase/ssr` for cookie-based sessions
-- Cloudflare Workers, using the OpenNext adapter (`@opennextjs/cloudflare`)
-- Gemini (`gemini-3.8-flash` by default) via the official `@google/genai` SDK, called **only** from the `muyiwa` Supabase Edge Function
+---
 
-## Run locally
+## 1. The problem
 
-Requires Node.js 20.9 or newer.
+Millions of informal traders in Nigeria run their business from memory, a notebook or WhatsApp. They lose track of who owes them, what they spent and whether stock will last, and most business software assumes English, typing and a desk. MTA meets them where they are: speak naturally in English, Pidgin or Yoruba on a phone, and the business is recorded correctly.
+
+## 2. What it does
+
+**Muyiwa**, the AI shop manager, floats on screen as a draggable bubble (drag it anywhere, flick it to an edge, tap it to talk or to interrupt it).
+
+| Capability | Example |
+| --- | --- |
+| Record by voice or text | "Mama Tunde bought three bags of rice for 150 thousand, she paid 100 thousand." |
+| Pull up records and answers from the ledger | "Who owes me money?", "How did yesterday go?" |
+| Reverse a record safely | "Can you remove the expense? I made an error." (original kept, marked reversed) |
+| Separate questions from instructions | A question never writes; "can you remove…" is a request; "I sold…" is a record |
+| Multi-step analysis | "How did yesterday go, who owes me most, will my rice last?" runs three chained read-only steps with real progress, and can be paused, stopped or redirected |
+| General and live questions | Answers reasoning, arithmetic, translation and advice; weather and news use Gemini search (labelled "not from your records") |
+| English ⇄ Yoruba interpreter | Turn-based buyer–seller interpreter with replay, fix and "draft a sale" hand-off |
+| Memory | "Remember that…", past conversations (History page), business context |
+| Home dashboard | Yesterday's sales, cash vs credit, collected, still owed, 7-day chart, stock outlook |
+| Interruptible voice | Tap the bubble to stop speech or work and talk; talk-over (barge-in) in Live mode |
+| Other languages (beta) | Hausa, Igbo and other languages are understood on a best-effort basis; replies stay in English, Pidgin or Yoruba |
+
+Languages: **built and tested for English, Pidgin and Yoruba.** The underlying model can follow other languages on a best-effort basis; that is not tested and replies and interface are localised only for the three.
+
+## 3. Why it is an agent
+
+Muyiwa does not just chat. It decides, plans, uses tools and checks results:
+
+1. **Understands intent.** One model call classifies the message (record, question, reverse, analyse, remember…) and extracts structured fields.
+2. **Plans with tools.** A deterministic planner turns the intent into a *priced pending operation* by calling allow-listed database functions (find customer, price a sale, locate the record to reverse). The AI never writes SQL.
+3. **Acts with consent.** A clear instruction to record counts as authorisation and is saved through the same confirm function as the Save button; hedges, questions, drafts, new customers, large amounts and unclear audio stop at a confirmation card.
+4. **Verifies.** A save is reported only after the database confirms it. If the save fails, the card stays with a visible failure.
+5. **Runs long tasks.** Analysis runs as durable tasks with checkpoints, stop, pause, resume and redirect.
+6. **Stays interruptible.** Requests are abortable; a new instruction can pre-empt the current one.
+
+### Financial integrity (the AI is never the source of truth)
+
+- AI interprets and extracts. **PostgreSQL functions perform every calculation and financial write**, in integer kobo.
+- Idempotency keys prevent duplicate transactions; confirmations are single-use.
+- Corrections reverse a record (who, when, why); the original is kept. Nothing is deleted.
+- Row Level Security isolates each business. Owner-only functions guard reversals.
+- API keys live only in Edge Function secrets, never in frontend code or browser storage. Language, cookies and local storage never decide access.
+- Muyiwa never sends a message to a customer automatically.
+
+## 4. Architecture
+
+```
+Browser (Next.js 15 / React 19 / TS / Tailwind v4, Cloudflare Workers via OpenNext)
+   │  signed-in Supabase session
+   ▼
+Supabase Edge Function "muyiwa"
+   ├─ provider router: Gemini → (optional) OpenRouter, with budget, breaker and honest "degraded" replies
+   ├─ engine → planner → prepared operation
+   └─ speech: Gemini audio / NaijaLLM ASR (Yoruba) / Gemini TTS
+   ▼
+Supabase PostgreSQL (RLS)  ← authoritative calculations and writes (RPC functions)
+```
+
+Key code: `supabase/functions/_shared/muyiwa/` (engine, planner, prompt, schema, autosave, i18n), `supabase/migrations/` (18 ordered migrations), `src/components/muyiwa/muyiwa-orb.tsx` (floating agent), `src/lib/ui/orb-physics.ts` (drag, momentum, spring). More: [docs/MUYIWA.md](docs/MUYIWA.md), [docs/AGENT.md](docs/AGENT.md), [docs/DATABASE.md](docs/DATABASE.md), [docs/PROTOTYPE_1_6.md](docs/PROTOTYPE_1_6.md).
+
+## 5. How I used AI agents
+
+**Tools and agents used**
+
+- **Claude (Anthropic), via the Claude app:** architecture, full-stack coding, database migrations, tests and debugging.
+- **Gemini:** research (in Google's tools) and, inside the product, intent extraction, general answers and speech.
+- **ChatGPT:** reasoning and second opinions on design decisions.
+- **OpenRouter:** fallback model provider. (The code also contains an optional Groq adapter; it is off unless a key is configured.)
+- **NaijaLLM:** Nigerian-language speech recognition (attribution required by their terms).
+- **Supabase** (Auth, Postgres with RLS, Edge Functions) and **Cloudflare**.
+
+**Method — HIST (Human-Influenced Self-Training).** I do not accept an agent's first answer. I run it, find where it is wrong, then **show the agent what it got wrong and how it should reason about it** and let it produce the next version. Each loop leaves the agent with sharper constraints, and the second and third versions are consistently far better than the first. Examples from this project:
+
+| What the agent first produced | How I caught it | What I showed it | Result |
+| --- | --- | --- | --- |
+| Every record stopped at a card that needed a tap; "save this" after any other reply did nothing | Using the app by voice | "A clear instruction to record counts as authorisation" | Save-on-instruction through the same confirm function, with failed saves kept visible |
+| Full-width Live panel | Screenshots of the real app | Muyiwa must float like a bubble you can place anywhere | Draggable bubble with momentum and edge snap |
+| "Can you remove the expense?" → "I can't do that." | Screenshot of the failure | A trader must be able to undo a mistake; questions must be told apart from requests | Reverse-record operation and question-vs-request rules |
+| "What is the weather today?" → "I can't look up current information." | Screenshot | An agent should answer general and live questions | Live lookups and general answers, labelled |
+| Database permission error in production logs (`service_role` grants) | Read the stage-tagged error logs | Pasted the log line | Migration 8 fixing grants |
+
+**How the agents' work was checked**
+
+- **~1,200 automated checks:** 688 pgTAP database tests (RLS, ledger, idempotency, reversal), 319 Muyiwa engine/workflow tests on real PostgreSQL, 116 voice tests, 35 analytics, 20 agent-UI, 8 money tests. Type-check, lint and production build are clean.
+- **Rollback scripts** for migrations 17 and 18 are applied → rolled back → re-applied on a scratch database.
+- **Browser checks** in real Chrome at phone size (drag, snap, panel, fixed bottom bar) against a local stand-in for Supabase.
+- **Rules I set for the agents:** no invented test results, no claiming real-device testing from simulated runs, never modify applied migrations, never touch production data.
+
+## 6. Open-source code and APIs used
+
+Next.js, React, Tailwind CSS, lucide-react, geist (fonts), `@supabase/supabase-js` and `@supabase/ssr`, `@google/genai`, OpenNext for Cloudflare (`@opennextjs/cloudflare`), ONNX Runtime Web (MIT) and openWakeWord feature models (Apache-2.0) for the optional local wake phrase (see `public/wake/NOTICE.md`), pgTAP and Playwright for tests. APIs: Gemini API, OpenRouter, NaijaLLM ASR, Supabase, Cloudflare.
+
+## 7. Honest status
+
+- Tested on **local PostgreSQL 16 and a local stand-in for Supabase**, with a rule-based stand-in for the language model in browser tests. The real Gemini behaviour (question-vs-request judgement, live lookups, Yoruba quality) depends on live runs and should be checked in the demo recording.
+- Pidgin and Yoruba wording still needs native-speaker review. Yoruba speech output needs a Yoruba-capable provider; Gemini TTS does not cover Yoruba.
+- Dragging was verified with a simulated mouse; real touch-device and microphone behaviour (echo, barge-in) are untested.
+- Weather and news lookups may be limited by free-tier quota; Muyiwa says so instead of guessing.
+
+## 8. Run it
+
+Requires Node.js 20.9+ and a Supabase project of your own.
 
 ```bash
 npm install
-cp .env.example .env.local   # then fill in your Supabase values
-npm run dev                  # http://localhost:3000
+cp .env.example .env.local      # fill in your Supabase URL and publishable key (never a secret key)
+npm run dev                     # http://localhost:3000
 ```
 
-Without `.env.local`, `npm run dev` opens in **preview mode**: you can browse the shell, sign-in is disabled and a banner says so. Production builds never allow unauthenticated access.
+### Database
+Apply `supabase/migrations/` **in filename order** (18 files) to your own Supabase project, either with `npm run db:push` (a guarded script that refuses to run unless the linked project is named `MTA-Hackathon`) or by pasting each file into the SQL Editor. Applying a file twice fails without data loss. Rollback scripts are in `supabase/rollbacks/`. Synthetic demo data for a full showcase: `supabase/demo/seed_demo_full.sql` (three weeks of sales, debts, repayments, expenses and low stock; edit the email at the top, run in the SQL Editor).
 
-## Supabase setup
-
-### 1. Project and keys
-1. Create a project at supabase.com.
-2. Copy the **Project URL** and the **publishable key** (`sb_publishable_…`) into `.env.local`. The legacy **anon** key also works.
-
-**Never** put `GEMINI_API_KEY` or the service-role/secret key in `.env.local` or in any `NEXT_PUBLIC_` variable. The app refuses to start the Supabase client if a secret key is supplied as the public key.
-
-### 2. Database: apply the migrations
-The migrations are in `supabase/migrations/` and must be applied **in order** (0100 → 0900). All of them are additive. MTA uses its own Supabase project, **MTA-Hackathon**. Never apply them to another project, such as CloudChatApp.
-
-**Option A — guarded script (recommended)**
+### Edge Function (the AI)
 ```bash
-npx supabase login
-npx supabase init            # only if supabase/config.toml doesn't exist; keeps existing migrations
-npx supabase link --project-ref <MTA-Hackathon project ref>
-npm run db:push              # refuses unless the linked project is named "MTA-Hackathon"
-```
-The script reads the project's name from your Supabase account and aborts if it isn't `MTA-Hackathon`. It then shows a dry run and asks you to type the project name before applying anything.
-
-**Option B — SQL Editor.** Open the **MTA-Hackathon** project and check its name in the top bar. Then, in SQL Editor, run each file in `supabase/migrations/` in filename order. Skip any file that was already applied: running one twice fails, with no data loss.
-
-Then check the result:
-- Dashboard → Advisors → Security Advisor should report no RLS errors for these tables.
-- Dashboard → Table Editor should show 14 tables, each marked "RLS enabled": the 7 from Phase 2, the 5 ledger tables (`transactions`, `transaction_items`, `repayments`, `expenses`, `agent_activity`), `assistant_pending_operations` and `assistant_turns`.
-- Keep Data API → Exposed schemas set to `public` only. Do **not** expose `private`.
-
-### 3. Muyiwa (Edge Function)
-```bash
-npx supabase secrets set GEMINI_API_KEY=<key>                       # from Google AI Studio
-npx supabase secrets set ALLOWED_ORIGIN=https://<your-app-domain>   # recommended
-npx supabase secrets set GEMINI_TTS_MODEL=gemini-3.8-flash-lite-tts  # optional (this is the default)
-npx supabase secrets set TTS_LANGUAGES=en                            # optional; languages Muyiwa may speak (default en)
+npx supabase secrets set GEMINI_API_KEY=<key>
+npx supabase secrets set ALLOWED_ORIGIN=https://<your-app-domain>
+# optional: OPENROUTER_API_KEY, NAIJA_ASR_KEY, SPEECH_ROUTING=on, TTS_LANGUAGES, LIVE_INFO_ENABLED=false
 npx supabase functions deploy muyiwa
-GEMINI_API_KEY=<key> npm run eval:muyiwa                            # typed language + command cases
-GEMINI_API_KEY=<key> npm run eval:muyiwa -- --audio samples/manifest.json   # real recordings
-GEMINI_API_KEY=<key> npm run tts:muyiwa                             # listening test: writes samples/tts/*.wav
 ```
-The frontend needs no new variables: it calls the function with the signed-in user's session.
-If you deploy from the dashboard editor instead of the CLI, paste the single-file bundle (the editor can't see `supabase/functions/_shared`).
+If you deploy from the dashboard editor (it cannot see `_shared/`), build one file with `npm run bundle:function` and paste `build/muyiwa-function-bundle/muyiwa/index.ts`. Never put `GEMINI_API_KEY` or the service-role key in `.env.local` or any `NEXT_PUBLIC_` variable.
 
-### Optional: adaptive speech routing
-
-Off by default. To enable it, set `SPEECH_ROUTING=on` and `NAIJA_ASR_KEY` as Edge Function secrets. Before you rely on it, run `npm run eval:speech -- samples/speech/manifest.json` on real recordings. See [docs/SPEECH_ROUTING.md](docs/SPEECH_ROUTING.md). To rebuild the dashboard bundle, run `npm run bundle:function`; the output goes to `build/muyiwa-function-bundle/`.
-
-### Talking to Muyiwa
-The microphone is on every page. Speak naturally ("Mama Tunde bought three bags of rice for 150 thousand, she paid 100 thousand", "take me to my sales records", "how much did I make today?"). Nothing is sent until you stop: Muyiwa detects the end of speech on the phone (or tap Finish), then sends the whole recording once. Confirm a card by saying "yes, save it" (or "yes o, save am", "bẹ́ẹ̀ni, fi pamọ́") or tapping Confirm. Typing works too. While Muyiwa works, one bubble shows what he is actually doing ("Finding the customer…", "Preparing the sale…"), and after a spoken turn he reads his reply aloud (Play/Stop on every reply; the speaker button in the chat header switches voice replies between *when I speak*, *always* and *off*). Say "stop", "repeat that", "speak slower" or "don't speak". Details: [docs/MUYIWA.md](docs/MUYIWA.md#voice-replies-and-live-progress-phase-5).
-
-### 4. Authentication settings
-In Dashboard → Authentication:
-- **URL Configuration.** Set the Site URL to `http://localhost:3000` (or your deployed URL). Add both `http://localhost:3000/auth/callback` and `https://<your-domain>/auth/callback` to Redirect URLs.
-- **Email confirmation** is on by default. After registering, users see "check your email". The link returns them through `/auth/callback`, and they are then taken to onboarding. To skip confirmation while developing, turn off "Confirm email" under Providers → Email. The app handles both cases.
-
-### Sign-up and onboarding flow
-1. **Register** (name, email, password). Supabase Auth creates the user, and a database trigger creates the `profiles` row.
-2. **Confirm email** (if enabled), then sign in.
-3. **Onboarding** (`/onboarding`): the trader enters their name, business name and an optional business type. Clicking Continue calls `rpc('create_business')`, which creates the business and the owner membership in one transaction. Repeating the call is safe; it never creates duplicates.
-4. The user reaches the app. Every app page checks on the server that the user has a business, and sends anyone without one back to `/onboarding`.
-
-See **[docs/DATABASE.md](docs/DATABASE.md)** for tables, relationships and RLS rules.
-
-### Recording money
-- **Records → Sales / Expenses / Repayments:** each tab has a list and a **Record** button. Every form runs edit → review → confirm & save.
-- **Nothing is shown as saved until the database returns the saved record.** Totals, balances and statuses on the success screen come from the database, not the browser.
-- **Each form session gets one request key**, so double-taps, retries and lost connections never create duplicates.
-- **Mistakes are fixed by reversing a record** (the ↶ button), with a reason. The original stays in the history.
-- **Customers & Stock → a customer** shows their balance, sales and repayments, with shortcuts to record a repayment or a new sale.
-- **Summary** separates revenue, cash received, credit given, expenses and outstanding debt. Profit stays unavailable until purchase costs are linked to sales.
+Authentication: in Supabase → Authentication → URL Configuration, set the Site URL and add `/auth/callback` to Redirect URLs.
 
 ### Tests
 ```bash
-npm run test:unit                                       # money parsing/rounding (Node 22.6+)
-npm run test:voice                                      # voice capture lifecycle (no browser needed)
-PGHOST=localhost PGPORT=5432 PGUSER=postgres npm run test:muyiwa   # Muyiwa: typed + voice workflows on real Postgres
-PGHOST=localhost PGPORT=5432 PGUSER=postgres npm run test:db       # pgTAP: migrations + 347 security/ledger/assistant tests
-# or, with the Supabase CLI and Docker:
-npx supabase start && npx supabase db reset && npx supabase test db
+npm run test:unit && npm run test:voice && npm run test:analytics && npm run test:agent-ui
+PGHOST=localhost PGPORT=5432 PGUSER=postgres npm run test:muyiwa   # real PostgreSQL
+PGHOST=localhost PGPORT=5432 PGUSER=postgres npm run test:db       # pgTAP
+npm run typecheck && npm run lint && npm run build
 ```
 
-## Scripts
+### Deploy (frontend)
+Cloudflare Workers with OpenNext (`npm run deploy`, after `npx wrangler login`). Next.js is pinned to 15.5.x for adapter compatibility; `NEXT_PUBLIC_*` values are inlined at build time.
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Next.js dev server |
-| `npm run build` | Next.js production build |
-| `npm run lint` / `npm run typecheck` | ESLint and TypeScript checks |
-| `npm run test:db` | Apply migrations to a throwaway local Postgres and run all pgTAP tests |
-| `npm run test:unit` | Money parsing and rounding unit tests |
-| `npm run test:voice` | Voice capture state machine and end-of-speech detection |
-| `npm run test:analytics` / `npm run test:agent-ui` | Analytics logic / agent task view and links |
-| `npm run eval:wake-field -- results.csv` | Score a hand-filled real-world wake-phrase session sheet (`docs/WAKE_EVALUATION.md`) |
-| `npm run test:muyiwa` | Muyiwa unit, language-pipeline, workflow and voice tests (most need `PGHOST`) |
-| `npm run eval:muyiwa` | Live evaluation against real Gemini (needs `GEMINI_API_KEY`; `-- --audio <manifest>` for recordings) |
-| `npm run tts:muyiwa` | Listening test of Muyiwa's voice with real Gemini TTS; saves clips to `samples/tts/` and prints timings |
-| `npm run typecheck:functions` | Type-check the Edge Function and tests |
-| `npm run eval:wake` | Offline wake-phrase evaluation with synthetic voices (needs `espeak-ng`); see `docs/PROTOTYPE_1_1.md` |
-| `npm run wake:assets` | Copy the ONNX Runtime files the wake phrase needs into `public/wake/ort` (runs automatically before `dev`, `build`, `preview`, `deploy`) |
-| `npm run db:push` | Apply migrations to Supabase **only if** the linked project is MTA-Hackathon |
-| `npm run preview` | Build for Cloudflare and run it locally in the Workers runtime |
-| `npm run deploy` | Build for Cloudflare and deploy with Wrangler (run `npx wrangler login` first) |
-
-## Cloudflare deployment notes
-
-- This project uses **Cloudflare Workers with OpenNext**, not a static Pages export. Cloudflare now recommends OpenNext instead of the deprecated `next-on-pages`. A static export would break middleware-based auth and server rendering.
-- Next.js is pinned to **15.5.x** because the adapter does not yet support Node.js-runtime middleware. Next 16's `proxy` runs on Node, so this project uses Edge middleware on 15.5.
-- The local wake phrase loads `public/wake/*` (about 17 MB in total: ONNX Runtime wasm plus two small models). It loads only when a trader sets up or uses a wake phrase, and the browser caches it. Every file is under the Workers 25 MiB per-asset limit. See `public/wake/NOTICE.md` for licences.
-- `NEXT_PUBLIC_*` values are inlined **at build time**. When you deploy, they must exist in the build environment: in `.env.local` for `npm run deploy`, or as build variables in Cloudflare Workers Builds.
-
-## Project structure
+## 9. Repository map
 
 ```
-src/
-  app/
-    (app)/            protected area (requires a business): assistant, records, customers (+ [id]), summary
-    (auth)/           login, register
-    onboarding/       business setup after sign-up
-    auth/callback/    email-confirmation code exchange
-    layout.tsx, globals.css (design tokens), page.tsx (→ /assistant)
-  components/
-    layout/           app shell, navigation, wordmark
-    ui/               button, input, card, notice, empty state, tabs, page header
-    auth/             auth provider (session state + sign-out), auth form, sign-out link
-    onboarding/       onboarding form
-    ledger/           sale/expense/repayment/reverse dialogs, submit hook (idempotency), badges
-    muyiwa/           MuyiwaProvider (conversation + voice, mounted in the app shell) and VoiceDock (mic on every page)
-    assistant/ records/ customers/ summary/   feature views
-  lib/
-    env.ts            env validation (rejects secret keys)
-    supabase/         browser, server and middleware clients (typed with Database)
-    data/             server-only reads: account context, catalog, ledger (history, balances, summary)
-    ledger/shared.ts  labels, RPC result types, error mapping, Lagos dates
-    money.ts          integer-kobo parsing/rounding/formatting (+ money.test.ts)
-    utils.ts          cn(), formatKobo(), safeNextPath()
-    voice/            recording session (state machine) and local end-of-speech detection
-  types/              app types + database.ts (Supabase schema types)
-  middleware.ts       session refresh and route protection
-supabase/
-  functions/muyiwa/   Edge Function entry (Deno) + Supabase store
-  functions/_shared/muyiwa/  engine, planner, schema, money, customers, i18n, prompt, Gemini provider,
-                      audio (voice request validation), confirmation (spoken yes/no), navigation (route allow-list)
-  migrations/         ordered SQL migrations
-  tests/database/     pgTAP security tests
-scripts/db/           local test runner, Supabase stand-in (testing only), guarded push script
-tests/muyiwa/         Muyiwa tests (fixtures, harness on real Postgres, voice workflows)
-tests/voice/          voice capture tests (fake browser APIs)
-samples/              how to record and evaluate real voice clips (recordings are git-ignored)
-docs/DATABASE.md      schema and security documentation
-docs/MUYIWA.md        AI architecture, model, tools, confirmation flow, security, test results
+src/app/            routes: home, assistant, records, customers, summary, history, interpreter, settings
+src/components/     muyiwa (floating agent), assistant cards, ledger dialogs, layout, ui
+src/lib/            money (integer kobo), supabase clients, voice, audio cues, orb physics
+supabase/           functions (Edge Function + shared engine), migrations, rollbacks, demo seed, pgTAP tests
+tests/              Muyiwa, voice, analytics, agent-ui tests
+scripts/            db test runners, guarded push, browser checks against a local stand-in
+docs/               architecture, database, per-prototype reports
 ```
 
-## Next milestone
+## 10. Next
 
-- Apply migration 9, redeploy the function, and enable Realtime for the project; check live progress and spoken replies on a real Android phone and an iPhone.
-- Run `npm run tts:muyiwa`, listen, choose the voice; have native speakers judge the Pidgin and Yoruba clips before enabling those languages.
-- Record 20–40 real clips (English, Pidgin, Yoruba, mixed; in a noisy shop) and run the audio evaluation; get native-speaker review.
-- Tune the end-of-speech timing on real phones if it cuts people off or waits too long.
-- Then the visual experience.
+Run the audio evaluation on real Nigerian recordings, get native-speaker review of Pidgin and Yoruba, add a Yoruba-capable voice, and field-test on real phones with real traders (with consent and real, not synthetic, data kept private).
