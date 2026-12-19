@@ -32,7 +32,7 @@ Without `.env.local`, `npm run dev` opens in **preview mode**: you can browse th
 **Never** put `GEMINI_API_KEY` or the service-role/secret key in `.env.local` or in any `NEXT_PUBLIC_` variable. The app refuses to start the Supabase client if a secret key is supplied as the public key.
 
 ### 2. Database: apply the migrations
-The migrations are in `supabase/migrations/` and must be applied **in order** (0100 → 0900). All of them are additive. MTA uses its own Supabase project, **MTA-Hackathon**. Never apply them to another project, such as CloudChatApp.
+The migrations are in `supabase/migrations/` and must be applied **in order** (0100 → 0900). All of them are additive. MTA uses its own Supabase project, **MTA-Hackathon**. Never apply them to another project.
 
 **Option A — guarded script (recommended)**
 ```bash
