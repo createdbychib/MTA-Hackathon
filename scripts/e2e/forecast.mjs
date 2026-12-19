@@ -1,0 +1,16 @@
+import { launch, login } from "./lib.mjs";
+const mobile = process.argv.includes("--mobile");
+const { browser, page, errors } = await launch(mobile);
+let pass = 0, fail = 0;
+const ok = (n, c, d = "") => { if (c) pass++; else fail++; console.log((c ? "PASS  " : "FAIL  ") + n + (c ? "" : " :: " + d)); };
+await login(page, "ada@e2e.test");
+await page.goto("http://localhost:3100/analytics"); await page.waitForLoadState("networkidle");
+await page.getByRole("tab", { name: /Forecast/ }).click().catch(async () => { await page.getByText("Forecast", { exact: true }).first().click(); });
+await page.waitForTimeout(2500);
+const body = await page.locator("main").innerText();
+ok("forecast shown (not insufficient-history)", !/needs at least 8/.test(body), body.slice(0, 300));
+ok("forecast has a range / estimate wording", /forecast|expected|estimate|next/i.test(body));
+ok("no raw note codes", !/[a-z]+_[a-z_]+/.test(body.replace(/https?:\S+/g, "")) , (body.match(/[a-z]+_[a-z_]+/) || [""])[0]);
+await page.screenshot({ path: `/tmp/shots/${mobile ? "m" : "d"}-forecast-ada.png`, fullPage: false });
+ok("no console errors", errors.length === 0, errors.join(" | "));
+console.log(`${pass}/${pass + fail} passed`); await browser.close();

@@ -1,0 +1,10 @@
+{
+  "customers": ["Juwon", "Mama Tunde", "Chinedu Okafor", "Alhaji Musa"],
+  "recordings": [
+    { "file": "ng-en-juwon-rice.webm", "variety": "nigerian_english", "reference": "Juwon bought three bags of rice for 30k on credit", "customer": "Juwon", "amounts": [30000], "quantities": [3] },
+    { "file": "std-en-tunde.webm", "variety": "standard_english", "reference": "Mama Tunde paid 10k for her debt", "customer": "Mama Tunde", "amounts": [10000] },
+    { "file": "pcm-chinedu.webm", "variety": "nigerian_pidgin", "reference": "Chinedu buy two carton of indomie, e never pay", "customer": "Chinedu Okafor", "quantities": [2] },
+    { "file": "yo-tunde.webm", "variety": "yoruba", "reference": "Mama Tunde ra apo iresi meji ni egberun lona ogota", "customer": "Mama Tunde", "amounts": [60000], "quantities": [2] },
+    { "file": "ha-musa.webm", "variety": "hausa", "reference": "…", "customer": "Alhaji Musa" }
+  ]
+}

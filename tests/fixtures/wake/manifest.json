@@ -1,0 +1,76 @@
+{
+  "phrase": "Hey Muyiwa",
+  "enroll": [
+    "enroll-0.wav",
+    "enroll-1.wav",
+    "enroll-2.wav"
+  ],
+  "cases": [
+    {
+      "file": "case-0.wav",
+      "label": "s140 p65",
+      "group": "same voice, other speed/pitch",
+      "wake": true
+    },
+    {
+      "file": "case-1.wav",
+      "label": "s185 p35",
+      "group": "same voice, other speed/pitch",
+      "wake": true
+    },
+    {
+      "file": "case-2.wav",
+      "label": "SNR 10 dB",
+      "group": "same voice + white noise",
+      "wake": true
+    },
+    {
+      "file": "case-3.wav",
+      "label": "SNR 10 dB",
+      "group": "same voice + background talk",
+      "wake": true
+    },
+    {
+      "file": "case-4.wav",
+      "label": "Hey Muyiwa, how much did I sell today",
+      "group": "followed by a request",
+      "wake": true
+    },
+    {
+      "file": "case-5.wav",
+      "label": "hey Mama Tunde",
+      "group": "other phrases, same voice",
+      "wake": false
+    },
+    {
+      "file": "case-6.wav",
+      "label": "June bought rice",
+      "group": "other phrases, same voice",
+      "wake": false
+    },
+    {
+      "file": "case-7.wav",
+      "label": "good morning",
+      "group": "other phrases, same voice",
+      "wake": false
+    },
+    {
+      "file": "case-8.wav",
+      "label": "hey Mo",
+      "group": "other phrases, same voice",
+      "wake": false
+    },
+    {
+      "file": "case-9.wav",
+      "label": "hey Muyideen",
+      "group": "other phrases, same voice",
+      "wake": false
+    },
+    {
+      "file": "case-10.wav",
+      "label": "background talk only",
+      "group": "other phrases + noise",
+      "wake": false
+    }
+  ]
+}

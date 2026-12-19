@@ -1,0 +1,21 @@
+[
+  {
+    "file": "en-rice-credit.m4a",
+    "lang": "en",
+    "expected": {
+      "intent": "record_sale",
+      "customer_name": "Mama Tunde",
+      "items": [{ "description": "rice", "quantity": 3, "unit": "bag", "unit_price": null }],
+      "total_amount": { "naira": 150000, "text": "150 thousand" },
+      "amount_paid": { "naira": 100000, "text": "100 thousand" },
+      "payment": "partial"
+    }
+  },
+  { "file": "pcm-open-records.m4a", "lang": "pcm", "expected": { "intent": "navigate", "destination": "records" } },
+  {
+    "file": "yo-confirm.m4a",
+    "lang": "yo",
+    "expected": { "intent": "confirm" },
+    "pending": { "kind": "sale", "summary": "This sale to Mama Tunde totals ₦50,000, fully paid." }
+  }
+]

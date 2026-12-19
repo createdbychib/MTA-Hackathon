@@ -1,0 +1,184 @@
+@import "tailwindcss";
+
+/* MTA design tokens */
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  /* Brand: deep money-green */
+  --color-brand-50: #ecfdf4;
+  --color-brand-100: #d1fae4;
+  --color-brand-200: #a7f3cc;
+  --color-brand-500: #12a36a;
+  --color-brand-600: #0b8656;
+  --color-brand-700: #0a6b46;
+  --color-brand-900: #06402b;
+
+  /* Neutrals */
+  --color-ink: #0f1720;
+  --color-ink-muted: #5b6472;
+  --color-ink-subtle: #8a93a0;
+  --color-surface: #ffffff;
+  --color-canvas: #f6f7f9;
+  --color-line: #e6e8ec;
+  --color-line-strong: #d4d8de;
+
+  /* Status */
+  --color-warning-50: #fffaeb;
+  --color-warning-200: #fde7a8;
+  --color-warning-700: #93600a;
+  --color-danger-50: #fef2f2;
+  --color-danger-200: #fecaca;
+  --color-danger-500: #f04438;
+  --color-danger-600: #d92d20;
+  --color-danger-700: #b42318;
+
+  --radius-card: 0.875rem;
+  --shadow-card: 0 1px 2px rgb(15 23 32 / 0.04), 0 1px 3px rgb(15 23 32 / 0.06);
+}
+
+html,
+body {
+  height: 100%;
+  /* Mobile web-app feel: the document itself never scrolls or rubber-bands; only <main> does. */
+  overscroll-behavior: none;
+}
+body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Muyiwa identity (agent-identity.tsx) ─────────────────────────────────
+   The ring sits behind the portrait (the cap overlaps it). Each state has ONE
+   meaning: green = listening/speaking, gold = thinking, blue = working with your
+   records, steady amber = waiting for you, red = failed. Transform/opacity only;
+   idle runs no animation. The listening halo follows the real mic level (--lvl). */
+.ai-ring { box-shadow: 0 0 0 2px rgb(18 163 106 / 0.28); transition: box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease; }
+.ai-halo { background: radial-gradient(closest-side, rgb(18 163 106 / 0.28), transparent); opacity: 0; transform: scale(1.05); transition: opacity 160ms linear, transform 90ms linear; }
+.ai-face { transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), filter 600ms ease; }
+.ai-badge { animation: ai-badge-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+.ai[data-stage="listening"] .ai-ring { box-shadow: 0 0 0 2.5px #12a36a; }
+.ai[data-stage="listening"] .ai-halo { opacity: calc(0.35 + var(--lvl, 0) * 0.65); transform: scale(calc(1.08 + var(--lvl, 0) * 0.4)); }
+.ai[data-stage="speaking"] .ai-ring { box-shadow: 0 0 0 2.5px #12a36a; }
+.ai[data-stage="speaking"] .ai-halo { opacity: 0.55; animation: ai-breathe 1.6s ease-in-out infinite; }
+
+/* thinking (gold) and working (blue): an indeterminate arc — no percentage exists */
+.ai[data-stage="finalizing_input"] .ai-ring, .ai[data-stage="understanding"] .ai-ring, .ai[data-stage="planning"] .ai-ring, .ai[data-stage="responding"] .ai-ring,
+.ai[data-stage="retrieving_context"] .ai-ring, .ai[data-stage="working"] .ai-ring, .ai[data-stage="executing"] .ai-ring {
+  box-shadow: none;
+  background: conic-gradient(from 0deg, transparent 0 50%, var(--ai-arc, #e0a526) 88%, transparent 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  transform: scale(1.06);
+  animation: ai-spin 1.2s linear infinite;
+}
+.ai[data-stage="retrieving_context"], .ai[data-stage="working"], .ai[data-stage="executing"] { --ai-arc: #3b8ef0; }
+.ai[data-stage="executing"] .ai-ring { animation-duration: 0.85s; }
+.ai[data-stage="responding"] { --ai-arc: #12a36a; }
+.ai[data-stage="responding"] .ai-ring { animation-duration: 2s; }
+
+.ai[data-stage="awaiting_confirmation"] .ai-ring { box-shadow: 0 0 0 2.5px #e0a526; transform: scale(1.04); }
+.ai[data-stage="completed"] .ai-ring { box-shadow: 0 0 0 2.5px #12a36a; }
+.ai[data-stage="completed"] .ai-face { animation: ai-settle 480ms cubic-bezier(0.22, 1, 0.36, 1) 1; }
+.ai[data-stage="interrupted"] .ai-ring { box-shadow: 0 0 0 2px rgb(91 100 114 / 0.5); }
+.ai[data-stage="failed"] .ai-ring { box-shadow: 0 0 0 2.5px #f04438; }
+.ai[data-stage="failed"] .ai-face { animation: ai-shake 360ms ease-in-out 1; }
+/* Live Mode sleep: dimmed and still (no slow looping motion); waking: one bright settle. */
+.ai[data-stage="sleeping"] .ai-face { filter: saturate(0.25) brightness(0.68); transform: scale(0.97); }
+.ai[data-stage="sleeping"] .ai-ring { box-shadow: 0 0 0 1.5px rgb(120 130 150 / 0.35); }
+.ai[data-stage="waking"] .ai-ring { box-shadow: 0 0 0 3px #2fd28f; }
+.ai[data-stage="waking"] .ai-halo { opacity: 0.8; animation: ai-wake 700ms cubic-bezier(0.22, 1, 0.36, 1) 1 both; }
+.ai[data-stage="waking"] .ai-face { animation: ai-settle 480ms cubic-bezier(0.22, 1, 0.36, 1) 1; }
+
+@keyframes ai-spin { to { transform: scale(1.06) rotate(1turn); } }
+@keyframes ai-breathe { 0%, 100% { transform: scale(1.06); } 50% { transform: scale(1.16); } }
+@keyframes ai-settle { 0% { transform: scale(0.96); } 100% { transform: scale(1); } }
+@keyframes ai-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes ai-wake { 0% { opacity: 0; transform: scale(1); } 40% { opacity: 0.85; transform: scale(1.22); } 100% { opacity: 0.35; transform: scale(1.1); } }
+@keyframes ai-badge-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ai *, .ai-ring, .ai-halo, .ai-face, .ai-badge { animation: none !important; transition: none !important; }
+  .ai[data-stage="listening"] .ai-halo { transform: scale(1.08); }
+  .ai[data-stage="finalizing_input"] .ai-ring, .ai[data-stage="understanding"] .ai-ring, .ai[data-stage="planning"] .ai-ring, .ai[data-stage="responding"] .ai-ring,
+  .ai[data-stage="retrieving_context"] .ai-ring, .ai[data-stage="working"] .ai-ring, .ai[data-stage="executing"] .ai-ring {
+    background: none; -webkit-mask: none; mask: none; transform: none; box-shadow: 0 0 0 2.5px var(--ai-arc, #e0a526);
+  }
+}
+
+/* ── Welcome greeting crossfade (welcome-screen.tsx) ─────────────────────
+   In: fade + 10px rise on a critically-damped curve; out: fade + slight lift.
+   Reduced motion: opacity only, a little slower. */
+.wl-in { animation: wl-in 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.wl-out { animation: wl-out 500ms cubic-bezier(0.4, 0, 1, 1) both; }
+@keyframes wl-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes wl-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .wl-in { animation: wl-fade 900ms ease both; }
+  .wl-out { animation: wl-fade 600ms ease reverse both; }
+  @keyframes wl-fade { from { opacity: 0; } to { opacity: 1; } }
+}
+
+/* ── Live Agent (live-agent.tsx): materialises in, dims the app behind it ── */
+.live { animation: live-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.live .ai-ring { box-shadow: 0 0 0 2px rgb(47 210 143 / 0.22); }
+.live-dot { animation: live-dot 1.6s ease-in-out infinite; }
+@keyframes live-in { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes live-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .live { animation: wl-fade 200ms ease both; }
+  .live-dot { animation: none; }
+}
+
+/* ── Muyiwa's floating bubble (muyiwa-orb.tsx) ─────────────────────────── */
+.orb-glow {
+  background: radial-gradient(closest-side, rgb(47 210 143 / calc(0.16 + var(--g, 0) * 0.5)), rgb(47 210 143 / 0) 72%);
+  transform: scale(calc(0.8 + var(--g, 0) * 0.55));
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+.orb[data-stage="listening"] .orb-glow,
+.orb[data-stage="speaking"] .orb-glow { opacity: 1; }
+.orb[data-stage="understanding"] .orb-glow,
+.orb[data-stage="planning"] .orb-glow,
+.orb[data-stage="retrieving_context"] .orb-glow,
+.orb[data-stage="working"] .orb-glow,
+.orb[data-stage="executing"] .orb-glow,
+.orb[data-stage="transcribing"] .orb-glow { opacity: 0.85; --g: 0.35; animation: orb-think 1.5s ease-in-out infinite; background: radial-gradient(closest-side, rgb(94 160 255 / 0.4), rgb(94 160 255 / 0) 72%); }
+.orb[data-stage="awaiting_confirmation"] .orb-glow { opacity: 1; background: radial-gradient(closest-side, rgb(224 165 38 / 0.45), rgb(224 165 38 / 0) 72%); animation: orb-think 2.2s ease-in-out infinite; }
+.orb[data-stage="failed"] .orb-glow { opacity: 1; background: radial-gradient(closest-side, rgb(240 68 56 / 0.45), rgb(240 68 56 / 0) 72%); }
+.orb[data-stage="idle"]:not([data-dragging]) .orb-body { animation: orb-idle 5.5s ease-in-out infinite; }
+.orb-panel { animation: orb-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.orb-caption { animation: orb-cap 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes orb-think { 0%, 100% { transform: scale(0.9); } 50% { transform: scale(1.12); } }
+@keyframes orb-idle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+/* The panel materialises from the bubble: scale + blur together, not a plain fade. */
+@keyframes orb-in { from { opacity: 0; transform: scale(0.9) translateY(6px); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes orb-cap { from { opacity: 0; transform: translateY(-50%) scale(0.9); } to { opacity: 1; transform: translateY(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .orb-glow, .orb-body, .orb-panel, .orb-caption { animation: none !important; transition: none !important; filter: none !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .orb-panel { backdrop-filter: none; background: #06150f; }
+}

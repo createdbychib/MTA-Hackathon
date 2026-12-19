@@ -1,0 +1,4 @@
+# Wake-phrase engine (WebAssembly + two small models): large, rarely changed, loaded only when a trader has set up
+# "Hey Muyiwa". Cached for a day on the device, then revalidated (a quick 304 when unchanged).
+/wake/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
