@@ -6,6 +6,7 @@ import {
   INTENTS,
   PAYMENT_STATES,
   RECORD_KINDS,
+  SCREEN_ACTIONS,
   STOCK_MODES,
   type DetectedLang,
   type Extraction,
@@ -57,6 +58,8 @@ export const EXTRACTION_JSON_SCHEMA = {
     destination: nullable({ type: "string", enum: [...DESTINATIONS] }),
     stock_mode: nullable({ type: "string", enum: [...STOCK_MODES] }),
     record_kind: nullable({ type: "string", enum: [...RECORD_KINDS], description: "Only for intent void_record: sale, expense or repayment (null if not said)" }),
+    screen_action: nullable({ type: "string", enum: [...SCREEN_ACTIONS], description: "Only for intent screen" }),
+    screen_target: nullable({ type: "string", description: "Only for intent screen + tap: the words written on the item to tap, as the trader said them" }),
     answer: nullable({ type: "string", description: "Only for intent general: a short answer in the reply language" }),
     live: { type: "boolean", description: "Only for intent general: true when the answer needs current information (today's prices, exchange rate, news, weather, fuel price, latest rules)" },
     analysis: nullable({
@@ -176,6 +179,8 @@ export function validateExtraction(raw: unknown): Extraction {
     analysis: intent === "analyze" ? validateAnalysis(raw.analysis) : null,
     stock_mode: intent === "stock_update" && typeof raw.stock_mode === "string" ? oneOf(raw.stock_mode, STOCK_MODES, "stock_mode") : null,
     record_kind: intent === "void_record" && typeof raw.record_kind === "string" ? oneOf(raw.record_kind, RECORD_KINDS, "record_kind") : null,
+    screen_action: intent === "screen" && typeof raw.screen_action === "string" ? oneOf(raw.screen_action, SCREEN_ACTIONS, "screen_action") : null,
+    screen_target: intent === "screen" ? str(raw.screen_target, "screen_target", 80) : null,
   };
 }
 
@@ -195,7 +200,7 @@ export function emptyExtraction(intent: Extraction["intent"], language: Detected
   return {
     language, intent, customer_name: null, customer_phone: null, items: [], total_amount: null, amount_paid: null,
     payment: "unknown", amount: null, expense_category: null, expense_description: null, sale_reference: null,
-    destination: null, answer: null, live: false, analysis: null, stock_mode: null, record_kind: null,
+    destination: null, answer: null, live: false, analysis: null, stock_mode: null, record_kind: null, screen_action: null, screen_target: null,
   };
 }
 
@@ -219,5 +224,7 @@ export function mergeExtraction(base: Extraction, update: Extraction): Extractio
     analysis: update.analysis ?? base.analysis ?? null,
     stock_mode: update.stock_mode ?? base.stock_mode ?? null,
     record_kind: update.record_kind ?? base.record_kind ?? null,
+    screen_action: update.screen_action ?? null,
+    screen_target: update.screen_target ?? null,
   };
 }

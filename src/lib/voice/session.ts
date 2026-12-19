@@ -15,6 +15,7 @@
 
 import { DEFAULT_VAD, rms, Vad, type VadConfig } from "./vad.ts";
 import { bandsFromFrequencyData } from "./eq.ts";
+import { cleanStream } from "./denoise.ts";
 
 export type VoiceState = "idle" | "requesting_permission" | "recording" | "finalizing" | "processing" | "success" | "error";
 export type VoiceErrorKind =
@@ -67,6 +68,8 @@ export type VoiceDeps = {
   getUserMedia?: (c: MediaStreamConstraints) => Promise<MediaStream>;
   MediaRecorder?: RecorderCtor;
   createAudioContext?: () => AudioCtx;
+  /** Optional on-device noise filter; returns the cleaned stream to record and a node to analyse. */
+  cleanStream?: (ctx: AudioCtx, raw: MediaStream) => Promise<{ stream: MediaStream; node: unknown; mode: string; dispose(): void }>;
   now: () => number;
   setInterval: (fn: () => void, ms: number) => unknown;
   clearInterval: (h: unknown) => void;
@@ -97,6 +100,7 @@ export function browserVoiceDeps(): VoiceDeps {
     getUserMedia: w?.navigator?.mediaDevices?.getUserMedia ? (c) => w.navigator.mediaDevices.getUserMedia(c) : undefined,
     MediaRecorder: w && "MediaRecorder" in w ? (w.MediaRecorder as unknown as RecorderCtor) : undefined,
     createAudioContext: AC ? () => new AC() : undefined,
+    cleanStream: (ctx, raw) => cleanStream(ctx as unknown as AudioContext, raw),
     now: () => performance.now(),
     setInterval: (fn, ms) => window.setInterval(fn, ms),
     clearInterval: (h) => window.clearInterval(h as number),
@@ -110,6 +114,7 @@ export class VoiceSession {
   private recorder: MediaRecorder | null = null;
   private ctx: AudioCtx | null = null;
   private source: { disconnect(): void } | null = null;
+  private chain: { dispose(): void } | null = null;
   private timer: unknown = null;
   private chunks: Blob[] = [];
   private startedAt = 0;
@@ -213,9 +218,26 @@ export class VoiceSession {
     this.stream = stream;
 
     try {
-      this.recorder = new this.deps.MediaRecorder(stream, mimeType ? { mimeType, audioBitsPerSecond: 32_000 } : { audioBitsPerSecond: 32_000 });
       this.ctx = this.deps.createAudioContext();
-      const source = this.ctx.createMediaStreamSource(stream);
+      // Market-noise filter (on device): record and detect speech on the cleaned sound when the browser can.
+      let recordStream = stream;
+      let tap: { connect(node: unknown): void; disconnect(): void } | null = null;
+      if (this.deps.cleanStream) {
+        try {
+          const chain = await this.deps.cleanStream(this.ctx, stream);
+          if (gen !== this.generation || this.disposed) {
+            chain.dispose();
+            return;
+          }
+          this.chain = chain;
+          recordStream = chain.stream;
+          tap = chain.node as unknown as { connect(node: unknown): void; disconnect(): void };
+        } catch {
+          this.chain = null;
+        }
+      }
+      this.recorder = new this.deps.MediaRecorder(recordStream, mimeType ? { mimeType, audioBitsPerSecond: 32_000 } : { audioBitsPerSecond: 32_000 });
+      const source = tap ?? this.ctx.createMediaStreamSource(stream);
       const analyser = this.ctx.createAnalyser();
       analyser.fftSize = 2048;
       source.connect(analyser);
@@ -372,6 +394,12 @@ export class VoiceSession {
       /* ignore */
     }
     this.source = null;
+    try {
+      this.chain?.dispose();
+    } catch {
+      /* ignore */
+    }
+    this.chain = null;
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
     this.bands = null;

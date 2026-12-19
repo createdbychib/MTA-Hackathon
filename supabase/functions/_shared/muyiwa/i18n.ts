@@ -187,6 +187,17 @@ const T: Record<string, Record<Lang, Template>> = {
   },
   voice_unmute: { en: "Okay, I'll speak my replies.", pcm: "Okay, I go dey talk my reply.", yo: "O dara, maa maa so esi mi jade." },
   voice_nothing: { en: "There's nothing for me to repeat yet.", pcm: "Nothing dey for me to repeat yet.", yo: "Ko si nkan ti mo le tun so." },
+  screen_scroll_down: { en: "Scrolling down.", pcm: "I dey scroll down.", yo: "Mo n lọ sísàlẹ̀." },
+  screen_scroll_up: { en: "Scrolling up.", pcm: "I dey scroll up.", yo: "Mo n lọ sókè." },
+  screen_scroll_top: { en: "Back to the top.", pcm: "I don go top.", yo: "Mo ti dé òkè." },
+  screen_scroll_bottom: { en: "Going to the bottom.", pcm: "I dey go bottom.", yo: "Mo n lọ sí ìsàlẹ̀ pátápátá." },
+  screen_back: { en: "Going back.", pcm: "I dey go back.", yo: "Mo n padà sẹ́yìn." },
+  screen_read: { en: "Here's what's on this page.", pcm: "See wetin dey this page.", yo: "Ohun tó wà lójú ìwé yìí rèé." },
+  screen_tap: {
+    en: (v) => `Tapping ${v.target}.`,
+    pcm: (v) => `I dey press ${v.target}.`,
+    yo: (v) => `Mo n tẹ ${v.target}.`,
+  },
   navigating: {
     en: (v) => `Opening ${v.place}.`,
     pcm: (v) => `I dey open ${v.place}.`,

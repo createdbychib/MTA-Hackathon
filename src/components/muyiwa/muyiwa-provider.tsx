@@ -31,6 +31,12 @@ import { LIVE_OFF, liveReducer, micUse, type LiveMode, type MicUse } from "@/lib
 import { encodeWav } from "@/lib/voice/preroll";
 import { WAKE_RATE, type WakeModel } from "@/lib/voice/wake";
 import { configureCues, playCue, setCueGate } from "@/lib/audio/cues";
+import { parseScreenCommand, type ScreenCommand } from "@/lib/agent/screen-commands";
+import { canHandle, runScreenCommand } from "@/lib/agent/screen-agent";
+import { preloadDenoiser } from "@/lib/voice/denoise";
+import { loadPeek, type Peek, type PeekTopic } from "@/lib/agent/peek";
+
+export type PeekState = { messageId: string; topic: PeekTopic; status: "loading" | "ready" | "error"; data: Peek | null };
 import { listAudioDevices, listenForWake, loadWakeModel, MicEndedError, playChime, type WakeCaptureResult, type WakeListener } from "@/lib/voice/wake-runtime";
 import { isAllowedPath } from "../../../supabase/functions/_shared/muyiwa/navigation";
 import { isOpenStatus, mergeAgentTask, parseAgentTask, type AgentTaskView } from "@/lib/muyiwa/agent-task";
@@ -98,6 +104,37 @@ const fetchSpeech: FetchSpeech = async (messageId, pace) => {
 /** Set by the provider: the words of a stored reply, for the device-voice fallback. */
 let replyText: (id: string) => { text: string; lang: string | null } | null = () => null;
 
+/**
+ * The most natural device voice available. Neural "Natural"/"Online" voices (Edge ships Nigerian ones:
+ * Abeo, Ezinne) sound human; the old system voices sound robotic, so they come last.
+ */
+function pickVoice(voices: SpeechSynthesisVoice[], lang: string | null): SpeechSynthesisVoice | null {
+  const langs = lang === "yo" ? ["yo", "en-ng"] : ["en-ng", "en-gb", "en-us", "en"];
+  const score = (v: SpeechSynthesisVoice) => {
+    const l = v.lang.toLowerCase();
+    const li = langs.findIndex((x) => l.startsWith(x));
+    if (li < 0) return -1;
+    const natural = /natural|neural|online|premium|enhanced/i.test(v.name) ? 40 : /google/i.test(v.name) ? 25 : 0;
+    const male = /abeo|male|ryan|guy|thomas|daniel/i.test(v.name) ? 3 : 0;
+    return natural + (langs.length - li) * 6 + male;
+  };
+  let best: SpeechSynthesisVoice | null = null;
+  let top = -1;
+  for (const v of voices) {
+    const s = score(v);
+    if (s > top) {
+      top = s;
+      best = v;
+    }
+  }
+  return best;
+}
+if (typeof window !== "undefined" && window.speechSynthesis) {
+  // Chrome loads its voice list late; asking once early makes the first reply use the good voice.
+  window.speechSynthesis.getVoices();
+  window.speechSynthesis.addEventListener?.("voiceschanged", () => window.speechSynthesis.getVoices());
+}
+
 /** Speak with the browser's built-in voice (used only when Muyiwa's server voice is unavailable). */
 function speakDevice(messageId: string, pace: "normal" | "slow", onEnd: () => void): boolean {
   const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
@@ -106,10 +143,10 @@ function speakDevice(messageId: string, pace: "normal" | "slow", onEnd: () => vo
   try {
     synth.cancel();
     const u = new SpeechSynthesisUtterance(r.text.replace(/₦/g, "naira ").slice(0, 600));
-    const voices = synth.getVoices();
-    const want = r.lang === "yo" ? ["yo", "en-NG"] : ["en-NG", "en-GB", "en-US", "en"];
-    u.voice = want.map((l) => voices.find((v) => v.lang.toLowerCase().startsWith(l.toLowerCase()))).find(Boolean) ?? null;
-    u.rate = pace === "slow" ? 0.85 : 1.02;
+    u.voice = pickVoice(synth.getVoices(), r.lang);
+    u.lang = u.voice?.lang ?? "en-NG";
+    u.rate = pace === "slow" ? 0.88 : 1.0;
+    u.pitch = 1;
     u.onend = onEnd;
     u.onerror = onEnd;
     synth.speak(u);
@@ -208,6 +245,9 @@ export type MuyiwaContextValue = {
   textError: string | null;
   /** The messages produced by the most recent spoken turn (shown by the voice dock off the chat page). */
   lastVoiceMessages: StoredMessage[];
+  /** Data Muyiwa pulled into his bubble ("open records", "show my stock"). */
+  peek: PeekState | null;
+  closePeek(): void;
   voice: VoiceSnapshot;
   /** The task Muyiwa is working on right now (one at a time), with its live progress if received. */
   activeTask: ActiveTask | null;
@@ -248,6 +288,7 @@ export function MuyiwaProvider({ configured, children }: { configured: boolean; 
   const router = useRouter();
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<StoredMessage[]>([]);
+  useEffect(() => preloadDenoiser(), []);
   const messagesForVoice = useRef<StoredMessage[]>([]);
   messagesForVoice.current = messages;
   useEffect(() => {
@@ -337,9 +378,59 @@ export function MuyiwaProvider({ configured, children }: { configured: boolean; 
   }, []);
 
   /** Applies any successful response: messages, card statuses, navigation, data refresh, speech. */
+  // Screen actions (scroll, tap, point, type) run on the page itself, with Muyiwa's own cursor.
+  const haltRef = useRef<() => void>(() => {});
+  const [peek, setPeek] = useState<PeekState | null>(null);
+  const doScreen = useCallback((cmd: ScreenCommand, said: string | null) => {
+    const now = new Date().toISOString();
+    const local = (role: "user" | "assistant", content: string): StoredMessage => ({ id: `local-screen-${role}-${now}-${Math.random()}`, role, content, structured_data: null, created_at: now });
+    if (said) setMessages((m) => [...m, local("user", said)]);
+    if (cmd.kind === "peek") {
+      // Data comes to you: pulled into the bubble on this page, row by row, straight from the database.
+      const id = `local-peek-${now}-${Math.random()}`;
+      const msg: StoredMessage = { id, role: "assistant", content: "Pulling that up…", structured_data: null, created_at: now };
+      setMessages((m) => [...m, msg]);
+      setPeek({ messageId: id, topic: cmd.topic, status: "loading", data: null });
+      playCue("action");
+      void loadPeek(cmd.topic).then(
+        (data) => {
+          setPeek((p) => (p?.messageId === id ? { ...p, status: "ready", data } : p));
+          setMessages((m) => m.map((x) => (x.id === id ? { ...x, content: data.rows.length ? `${data.title}.` : data.empty } : x)));
+        },
+        () => {
+          setPeek((p) => (p?.messageId === id ? { ...p, status: "error" } : p));
+          setMessages((m) => m.map((x) => (x.id === id ? { ...x, content: "I couldn't load that just now. Try again in a moment." } : x)));
+          playCue("problem");
+        },
+      );
+      return;
+    }
+    playCue("action");
+    const tell = (text: string, done: boolean) => window.dispatchEvent(new CustomEvent("muyiwa:acting", { detail: { text, done } }));
+    tell(cmd.kind === "scroll" ? "Scrolling…" : cmd.kind === "type" ? "Typing…" : cmd.kind === "point" ? "Looking…" : "On it…", false);
+    void runScreenCommand(cmd, () => haltRef.current()).then((r) => {
+      tell(r.say, true);
+      setMessages((m) => [...m, local("assistant", r.say)]);
+      if (!r.ok) playCue("problem");
+    });
+  }, []);
+  const screenCommandFor = (text: string | null | undefined): ScreenCommand | null => {
+    if (!text) return null;
+    const cmd = parseScreenCommand(text);
+    return cmd && canHandle(cmd) ? cmd : null;
+  };
+
   const apply = useCallback(
     (res: MuyiwaResponse, turnId: string | null, viaVoice: boolean) => {
       setConversation(res.conversation_id);
+      // A spoken screen command ("scroll down", "open Juwon's sale") is done on the page, not answered.
+      const spokenCmd = viaVoice ? screenCommandFor(res.messages.find((x) => x.role === "user")?.content) : null;
+      if (spokenCmd) {
+        const userMsg = res.messages.find((x) => x.role === "user");
+        if (userMsg) setMessages((m) => [...m.filter((x) => !x.id.startsWith("local-") || x.id.startsWith("local-screen")), userMsg]);
+        doScreen(spokenCmd, null);
+        return;
+      }
       if (res.messages.length) {
         setMessages((m) => {
           const known = new Set(m.map((x) => x.id));
@@ -374,7 +465,7 @@ export function MuyiwaProvider({ configured, children }: { configured: boolean; 
       if (path && isAllowedPath(path)) router.push(path);
       else if (savedSomething) router.refresh(); // Records/Summary pick up the new data
     },
-    [refreshStatus, router, setConversation],
+    [refreshStatus, router, setConversation, doScreen],
   );
 
   const begin = (turnId: string, kind: TaskState["kind"]) => {
@@ -523,6 +614,7 @@ export function MuyiwaProvider({ configured, children }: { configured: boolean; 
     }
     finished(stopped ? "interrupted" : "completed");
   }, [finished]);
+  haltRef.current = () => interrupt();
 
   const removeQueued = useCallback((id: string) => {
     queuedRef.current = dropQueued(queuedRef.current, id);
@@ -538,6 +630,11 @@ export function MuyiwaProvider({ configured, children }: { configured: boolean; 
     async (text: string): Promise<boolean> => {
       const content = text.trim();
       if (!content || !configured) return false;
+      const typedCmd = screenCommandFor(content);
+      if (typedCmd) {
+        doScreen(typedCmd, content);
+        return true;
+      }
       if (sending || activeRef.current || busyOpRef.current) {
         // Muyiwa is busy. "Stop" interrupts now; a correction runs next; anything else waits its turn.
         const kind = classifyInterjection(content);
@@ -620,7 +717,7 @@ export function MuyiwaProvider({ configured, children }: { configured: boolean; 
       finished("completed");
       return true;
     },
-    [apply, configured, finished, interrupt, sending],
+    [apply, configured, doScreen, finished, interrupt, sending],
   );
 
   const decide = useCallback(
@@ -1050,6 +1147,8 @@ export function MuyiwaProvider({ configured, children }: { configured: boolean; 
       busyOp,
       textError,
       lastVoiceMessages,
+      peek,
+      closePeek: () => setPeek(null),
       voice,
       activeTask,
       taskFor,
@@ -1096,7 +1195,7 @@ export function MuyiwaProvider({ configured, children }: { configured: boolean; 
         setLastVoiceMessages([]);
       },
     }),
-    [activeTask, agent, audioLevels, busyOp, configured, conversationId, finished, liveMode, liveGreeting, wakeModel, wakeError, deviceNotice, queued, queue, removeQueued, clearQueue, interrupt, degraded, prefs.assistantName, t, updatePrefs, decide, agentTask, controlAgentTask, resumeAgentTask, agentTaskError, hydrate, lastVoiceMessages, live, messages, newChat, replyLanguage, sendText, sending, speaker, statuses, taskFor, textError, voice],
+    [activeTask, agent, audioLevels, busyOp, configured, conversationId, finished, liveMode, liveGreeting, wakeModel, wakeError, deviceNotice, queued, queue, removeQueued, clearQueue, interrupt, degraded, prefs.assistantName, t, updatePrefs, decide, agentTask, controlAgentTask, resumeAgentTask, agentTaskError, hydrate, lastVoiceMessages, peek, live, messages, newChat, replyLanguage, sendText, sending, speaker, statuses, taskFor, textError, voice],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

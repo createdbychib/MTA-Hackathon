@@ -26,6 +26,7 @@ export const INTENTS = [
   "debt_reminder", // draft a polite reminder for a customer who owes (the trader sends it themselves)
   "void_record", // remove a saved sale / expense / repayment (a reversal: the row stays in history, marked removed)
   "navigate", // open a page of the app (destination below)
+  "screen", // act on what is on screen now: scroll, tap a named item, go back, read the page (done in the browser)
   "confirm", // explicit yes to the pending proposal (checked again by code)
   "continue", // the message only answers Muyiwa's previous question
   "cancel",
@@ -96,7 +97,12 @@ export type Extraction = {
   stock_mode?: StockMode | null;
   /** Only for intent "void_record": which kind of saved record the trader means (null = not said). */
   record_kind?: RecordKind | null;
+  /** Only for intent "screen": what to do on the current page, and (for tap) the words on the thing to tap. */
+  screen_action?: ScreenAction | null;
+  screen_target?: string | null;
 };
+export const SCREEN_ACTIONS = ["scroll_down", "scroll_up", "scroll_top", "scroll_bottom", "tap", "back", "read"] as const;
+export type ScreenAction = (typeof SCREEN_ACTIONS)[number];
 export const RECORD_KINDS = ["sale", "expense", "repayment"] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 export const STOCK_MODES = ["add", "remove", "set"] as const;
@@ -148,6 +154,8 @@ export type AssistantData = {
   quick_replies?: string[];
   operation_id?: string;
   navigate?: Navigation; // set only by the server from the DESTINATIONS allowlist
+  /** A gesture for the browser to perform on the current page (validated enum + short visible-text target). */
+  screen?: { action: ScreenAction; target: string | null };
   /** What Muyiwa says aloud when it differs from the text (e.g. a summary card's numbers). null = never spoken. */
   speech?: string | null;
   /**

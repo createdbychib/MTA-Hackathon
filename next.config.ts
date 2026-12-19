@@ -3,6 +3,7 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  devIndicators: false, // the "N" badge sat on top of the Home tab
 };
 
 export default nextConfig;

@@ -59,3 +59,4 @@ samples/tts-diagnose/
 
 # wake engine runtime (copied from node_modules by scripts/copy-wake-runtime.mjs)
 /public/wake/ort/
+public/noise/

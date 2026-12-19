@@ -18,6 +18,7 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "public/wake/ort/**",
+      "public/noise/**",
       "next-env.d.ts",
       ".open-next/**",
       ".wrangler/**",

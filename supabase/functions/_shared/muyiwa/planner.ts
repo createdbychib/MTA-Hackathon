@@ -834,6 +834,13 @@ export async function plan(ctx: PlanContext, draft: Draft): Promise<Outcome> {
       return planReminder(ctx, draft);
     case "navigate":
       return planNavigate(ctx, draft);
+    case "screen": {
+      // The browser performs it on the page the trader is looking at; nothing is read or written here.
+      const action = draft.extraction.screen_action ?? (draft.extraction.screen_target ? "tap" : "scroll_down");
+      const target = draft.extraction.screen_target ?? null;
+      const text = action === "tap" ? t(lang, "screen_tap", { target: target ?? "that" }) : t(lang, `screen_${action}` as "screen_back");
+      return { text, data: { type: "info", language: lang, draft: null, screen: { action, target } } };
+    }
     case "void_record":
       return planVoid(ctx, draft);
     case "confirm":

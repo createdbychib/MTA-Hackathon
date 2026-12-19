@@ -28,6 +28,9 @@ Millions of informal traders in Nigeria run their business from memory, a notebo
 | English ⇄ Yoruba interpreter | Turn-based buyer–seller interpreter with replay, fix and "draft a sale" hand-off |
 | Memory | "Remember that…", past conversations (History page), business context |
 | Home dashboard | Yesterday's sales, cash vs credit, collected, still owed, 7-day chart, stock outlook |
+| Works the page itself (Skydive-style) | "Scroll down", "tap the Expenses tab", "open the first sale", "where is Record sale?", "search for Juwon": Muyiwa reads what is on the page (buttons, tabs, fields, rows), glides his own cursor there, rings it and acts. A touch or Esc twice stops him. |
+| Data comes to you | "Open records", "show my stock", "pull up my debtors": the data lands in Muyiwa's bubble row by row on whatever page you are on, straight from the database, with "Open the full page" if you want it. |
+| Market-noise filter (offline) | On-device RNNoise neural denoiser (WebAssembly, MIT) plus speech-band filters and compression. The recording and end-of-speech detection both hear the cleaned sound; nothing extra leaves the phone. |
 | Interruptible voice | Tap the bubble to stop speech or work and talk; talk-over (barge-in) in Live mode |
 | Other languages (beta) | Hausa, Igbo and other languages are understood on a best-effort basis; replies stay in English, Pidgin or Yoruba |
 
@@ -99,7 +102,7 @@ Key code: `supabase/functions/_shared/muyiwa/` (engine, planner, prompt, schema,
 
 ## 6. Open-source code and APIs used
 
-Next.js, React, Tailwind CSS, lucide-react, geist (fonts), `@supabase/supabase-js` and `@supabase/ssr`, `@google/genai`, OpenNext for Cloudflare (`@opennextjs/cloudflare`), ONNX Runtime Web (MIT) and openWakeWord feature models (Apache-2.0) for the optional local wake phrase (see `public/wake/NOTICE.md`), pgTAP and Playwright for tests. APIs: Gemini API, OpenRouter, NaijaLLM ASR, Supabase, Cloudflare.
+Next.js, React, Tailwind CSS, lucide-react, geist (fonts), `@supabase/supabase-js` and `@supabase/ssr`, `@google/genai`, OpenNext for Cloudflare (`@opennextjs/cloudflare`), ONNX Runtime Web (MIT) and openWakeWord feature models (Apache-2.0) for the optional local wake phrase (see `public/wake/NOTICE.md`), pgTAP and Playwright for tests. `@sapphi-red/web-noise-suppressor` (MIT; RNNoise) for the offline noise filter. APIs: Gemini API, OpenRouter, NaijaLLM ASR, Supabase, Cloudflare.
 
 ## 7. Honest status
 

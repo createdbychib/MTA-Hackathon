@@ -17,3 +17,14 @@ for (const f of ["ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-sim
   copyFileSync(src, dst);
 }
 console.log("wake runtime ready in public/wake/ort");
+
+// On-device noise filter (RNNoise, MIT): worklet + wasm served same-origin from public/noise.
+const nsDist = dirname(require.resolve("@sapphi-red/web-noise-suppressor/rnnoiseWorklet.js"));
+const nsOut = join(process.cwd(), "public", "noise");
+mkdirSync(nsOut, { recursive: true });
+for (const [src, name] of [[join(nsDist, "workletProcessor.js"), "rnnoiseWorklet.js"], [join(nsDist, "..", "rnnoise.wasm"), "rnnoise.wasm"], [join(nsDist, "..", "rnnoise_simd.wasm"), "rnnoise_simd.wasm"]]) {
+  const dst = join(nsOut, name);
+  if (existsSync(dst) && statSync(dst).size === statSync(src).size) continue;
+  copyFileSync(src, dst);
+}
+console.log("noise filter ready in public/noise");

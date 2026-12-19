@@ -77,7 +77,8 @@ const CHIPS: Record<string, { en: Chip[]; pcm?: Chip[]; yo?: Chip[] }> = {
   },
   records: {
     en: [
-      { text: "Last 5 sales", send: "Show my last 5 sales" },
+      { text: "Open the first sale", send: "Open the first sale" },
+      { text: "Scroll down", send: "Scroll down" },
       { text: "Remove my last expense", send: "Remove my last expense" },
       { text: "Today's summary", send: "Today's summary" },
     ],
@@ -89,6 +90,7 @@ const CHIPS: Record<string, { en: Chip[]; pcm?: Chip[]; yo?: Chip[] }> = {
   customers: {
     en: [
       { text: "Who owes me most?", send: "Who owes me the most?" },
+      { text: "Search for Juwon", send: "Search for Juwon" },
       { text: "Check my stock", send: "Check my stock" },
       { text: "Remind my top debtor", send: "Help me remind my biggest debtor to pay" },
     ],
@@ -252,7 +254,28 @@ export function MuyiwaOrb() {
   // A new reply, a question to answer or a task opens the panel; it tucks itself away again when nothing needs you.
   const lastReplyId = lastAssistant?.id ?? null;
   const seenReply = useRef<string | null>(lastReplyId);
+  // While Muyiwa works the page himself, the panel steps aside so you can watch; a caption says what he's doing.
+  const [actingText, setActingText] = useState<string | null>(null);
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ text: string; done: boolean }>).detail;
+      setOpen(false);
+      setActingText(d.text);
+      if (timer) clearTimeout(timer);
+      if (d.done) timer = setTimeout(() => setActingText(null), 2600);
+    };
+    window.addEventListener("muyiwa:acting", on);
+    return () => {
+      window.removeEventListener("muyiwa:acting", on);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
+  useEffect(() => {
+    if (lastReplyId?.startsWith("local-screen")) {
+      seenReply.current = lastReplyId;
+      return;
+    }
     if (lastReplyId && lastReplyId !== seenReply.current && !hidden) {
       setOpen(true);
       poke();
@@ -511,6 +534,16 @@ export function MuyiwaOrb() {
             ) : (
               lastAssistant && <p className="text-[15px] leading-snug text-white/95">{lastAssistant.content}</p>
             )}
+            {!m.activeTask && m.peek && lastAssistant?.id === m.peek.messageId && (
+              <PeekCard
+                peek={m.peek}
+                onOpen={(href) => {
+                  setOpen(false);
+                  m.closePeek();
+                  router.push(href);
+                }}
+              />
+            )}
             {!m.activeTask && lastAssistant?.structured_data?.autosaved && <p className="text-[12px] font-medium text-[#2fd28f]">✓ Saved</p>}
             {!m.activeTask && lastAssistant?.structured_data?.general && <p className="text-[11.5px] text-white/40">General answer · not from your records</p>}
             {!m.activeTask && proposal && proposalStatus === "pending" && (
@@ -546,7 +579,7 @@ export function MuyiwaOrb() {
             )}
             {m.deviceNotice && <p className="text-[13px] text-[#fec84b]">{m.deviceNotice}</p>}
             {sleeping && m.wakeError && <p className="text-[13px] text-[#fda29b]">{m.wakeError}</p>}
-            {!lastAssistant && !m.activeTask && <p className="text-[15px] leading-snug text-white/80">{m.liveGreeting ?? (textMode ? "Type what you need." : "Tap my face and talk, or type below.")}</p>}
+            {!lastAssistant && !m.activeTask && <p className="text-[15px] leading-snug text-white/80">{m.liveGreeting ?? (textMode ? "Type what you need, or say “scroll down”, “open Juwon”, “where is Record sale?”." : "Talk to me. I can record, answer, and work this page for you.")}</p>}
 
             {idleLike && !waitingOnYou && !recording && (
               <div className="flex flex-wrap gap-1.5 pt-1">
@@ -565,7 +598,7 @@ export function MuyiwaOrb() {
           </div>
 
           {liveOn && (
-            <div className="flex flex-wrap items-center gap-1.5 px-3 pb-1.5">
+            <div className="flex items-center justify-end gap-1 px-3 pb-1">
               {sleeping ? (
                 <Pill onClick={m.wakeLive} icon={Sun} label={t("live.wake")} />
               ) : (
@@ -655,7 +688,7 @@ export function MuyiwaOrb() {
           <AgentIdentity agent={m.agent} name={m.assistantName} size={SIZE} onDark />
         </button>
         {/* A caption that travels with the bubble while the panel is closed. */}
-        {!open && !dragging && !idleLike && (
+        {!open && !dragging && (actingText || !idleLike) && (
           <span
             aria-hidden
             className={cn(
@@ -663,11 +696,49 @@ export function MuyiwaOrb() {
               (anchor?.side ?? "r") === "r" ? "right-[calc(100%+10px)]" : "left-[calc(100%+10px)]",
             )}
           >
-            {statusLine}
+            {actingText ?? statusLine}
           </span>
         )}
       </div>
     </>
+  );
+}
+
+/** Data pulled into the bubble: skeleton rows while the database answers, then rows that land one by one. */
+function PeekCard({ peek, onOpen }: { peek: import("./muyiwa-provider").PeekState; onOpen(href: string): void }) {
+  const rows = peek.data?.rows ?? [];
+  return (
+    <div className="peek rounded-2xl bg-white p-3 text-ink" data-status={peek.status}>
+      <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-brand-700">From your records</p>
+      {peek.status === "loading" && (
+        <div className="space-y-2 py-1" aria-label="Loading">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="peek-skel h-9 rounded-xl" style={{ animationDelay: `${i * 120}ms` }} />
+          ))}
+        </div>
+      )}
+      {peek.status === "error" && <p className="text-sm text-ink-muted">Couldn’t load this right now.</p>}
+      {peek.status === "ready" && rows.length === 0 && <p className="text-sm text-ink-muted">{peek.data?.empty}</p>}
+      {peek.status === "ready" && rows.length > 0 && (
+        <ul className="divide-y divide-[#ecede7]">
+          {rows.map((r, i) => (
+            <li key={r.id} className="peek-row flex items-center justify-between gap-3 py-2" style={{ animationDelay: `${i * 90}ms` }}>
+              <div className="min-w-0">
+                <p className={cn("truncate text-[13.5px] font-semibold", r.tone === "muted" && "text-ink-subtle line-through")}>{r.title}</p>
+                <p className={cn("truncate text-[11.5px]", r.tone === "low" ? "font-medium text-[#b42318]" : "text-ink-muted")}>{r.sub}</p>
+              </div>
+              <p className={cn("shrink-0 text-[13.5px] font-semibold tabular-nums", r.tone === "owed" && "text-[#9a6a00]", r.tone === "low" && "text-[#b42318]")}>{r.value}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {peek.data?.total && <p className="peek-row mt-1 text-right text-[12px] font-medium text-ink-muted" style={{ animationDelay: `${rows.length * 90}ms` }}>{peek.data.total}</p>}
+      {peek.status !== "loading" && (
+        <button type="button" onClick={() => onOpen(peek.data?.href ?? "/records")} className="mt-2 h-9 w-full rounded-xl bg-[#06150f] text-[13px] font-medium text-white transition-transform active:scale-[0.98]">
+          Open the full page
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -677,14 +748,14 @@ function Pill({ onClick, icon: Icon, label, pressed, title }: { onClick(): void;
       type="button"
       onClick={onClick}
       aria-pressed={pressed}
-      title={title}
+      aria-label={label}
+      title={title ?? label}
       className={cn(
-        "flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition-[background-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50",
+        "flex h-8 w-8 items-center justify-center rounded-full transition-[background-color,transform] duration-150 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50",
         pressed ? "bg-white text-[#111]" : "bg-white/[0.09] text-white hover:bg-white/[0.16]",
       )}
     >
       <Icon className="h-4 w-4" aria-hidden />
-      {label}
     </button>
   );
 }
